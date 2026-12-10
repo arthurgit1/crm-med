@@ -21,6 +21,8 @@ interface ShiftDraft {
   location: string;
   amount: number | null;
   status: ShiftStatus;
+  repeatWeekly: boolean;
+  recurrenceEndDate: string;
 }
 
 const STORAGE_KEY = 'escala-medica.shifts.v1';
@@ -101,16 +103,26 @@ export class App {
 
   protected addShift(form: NgForm): void {
     const draft = this.newShift;
-    if (!form.valid || draft.amount === null || draft.amount < 0 || !draft.date) {
+    if (
+      !form.valid ||
+      draft.amount === null ||
+      draft.amount < 0 ||
+      !draft.date ||
+      (draft.repeatWeekly && (!draft.recurrenceEndDate || draft.recurrenceEndDate < draft.date))
+    ) {
       return;
     }
 
-    const shift: Shift = {
-      ...draft,
+    const shifts = this.shiftDates(draft).map((date) => ({
       id: globalThis.crypto.randomUUID(),
+      date,
+      startTime: draft.startTime,
+      endTime: draft.endTime,
+      location: draft.location,
       amount: Number(draft.amount),
-    };
-    const updatedShifts = [...this.shifts(), shift];
+      status: draft.status,
+    }));
+    const updatedShifts = [...this.shifts(), ...shifts];
     this.saveShifts(updatedShifts);
     this.shifts.set(updatedShifts);
     form.resetForm();
@@ -165,7 +177,28 @@ export class App {
       location: '',
       amount: null,
       status: 'planned',
+      repeatWeekly: false,
+      recurrenceEndDate: '',
     };
+  }
+
+  private shiftDates(draft: ShiftDraft): string[] {
+    if (!draft.repeatWeekly) {
+      return [draft.date];
+    }
+
+    const dates: string[] = [];
+    const [year, month, day] = draft.date.split('-').map(Number);
+    const [endYear, endMonth, endDay] = draft.recurrenceEndDate.split('-').map(Number);
+    const current = new Date(year, month - 1, day);
+    const end = new Date(endYear, endMonth - 1, endDay);
+
+    while (current <= end) {
+      dates.push(this.formatDateInput(current));
+      current.setDate(current.getDate() + 7);
+    }
+
+    return dates;
   }
 
   private loadShifts(): Shift[] {

@@ -756,6 +756,41 @@ h1 {
   box-shadow: 0 0 0 3px #4ca2941a;
 }
 
+.recurrence-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e3ece9;
+  border-radius: 8px;
+  background: #f7fbf9;
+  color: #3d5651;
+  cursor: pointer;
+}
+
+.recurrence-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: #1c8074;
+}
+
+.recurrence-toggle span {
+  display: grid;
+  gap: 4px;
+}
+
+.recurrence-toggle strong {
+  font-size: 10px;
+}
+
+.recurrence-toggle small,
+.form-help {
+  color: #89969b;
+  font-size: 9px;
+  font-weight: 400;
+}
+
 .full-field {
   grid-column: 1 / -1;
 }

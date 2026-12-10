@@ -67,4 +67,30 @@ describe('App', () => {
     expect(page.querySelector('.summary-card:nth-child(4) .metric-value')?.textContent).toContain('800,00');
     expect(page.querySelector('.received-total strong')?.textContent).toContain('500,00');
   });
+
+  it('should create a weekly recurring series through the selected end date', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.newShift = {
+      date: '2026-12-01',
+      startTime: '07:00',
+      endTime: '19:00',
+      location: 'Hospital Central',
+      amount: 800,
+      status: 'planned',
+      repeatWeekly: true,
+      recurrenceEndDate: '2026-12-22',
+    };
+
+    app.addShift({ valid: true, resetForm: () => undefined } as any);
+
+    const savedShifts = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    expect(savedShifts.map((shift: { date: string }) => shift.date)).toEqual([
+      '2026-12-01',
+      '2026-12-08',
+      '2026-12-15',
+      '2026-12-22',
+    ]);
+  });
 });

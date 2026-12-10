@@ -180,6 +180,26 @@
             <option value="paid">Pago</option>
           </select>
         </label>
+        <label class="recurrence-toggle full-field">
+          <input name="repeatWeekly" type="checkbox" [(ngModel)]="newShift.repeatWeekly" />
+          <span>
+            <strong>Repetir toda semana</strong>
+            <small>Cria o mesmo plantão a cada 7 dias.</small>
+          </span>
+        </label>
+        @if (newShift.repeatWeekly) {
+          <label class="form-field full-field">
+            <span>Repetir até</span>
+            <input
+              name="recurrenceEndDate"
+              type="date"
+              [(ngModel)]="newShift.recurrenceEndDate"
+              [min]="newShift.date"
+              required
+            />
+            <small class="form-help">A data final pode ser igual à data do primeiro plantão.</small>
+          </label>
+        }
         <div class="modal-actions full-field">
           <button class="secondary-button" type="button" (click)="closeNewShift()">Cancelar</button>
           <button class="primary-button" type="submit">Salvar plantão</button>
