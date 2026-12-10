@@ -115,6 +115,9 @@
                 <div class="shift-main">
                   <strong>{{ shift.location }}</strong>
                   <span>{{ shift.startTime }} – {{ shift.endTime }} <span class="bullet">·</span> {{ formatHours(shift) }}</span>
+                  @if (shift.status === 'transferred') {
+                    <small class="transferred-note">Repassado para {{ shift.transferredTo }}</small>
+                  }
                 </div>
                 <div class="shift-amount">
                   <strong>{{ formatCurrency(shift.amount) }}</strong>
@@ -126,9 +129,13 @@
                     <option value="planned">Previsto</option>
                     <option value="completed">Realizado</option>
                     <option value="paid">Pago</option>
+                    <option value="transferred">Repassado</option>
                   </select>
                 </label>
-                <button class="delete-button" type="button" (click)="removeShift(shift.id)" [attr.aria-label]="'Excluir plantão em ' + shift.location">×</button>
+                <div class="shift-actions">
+                  <button class="edit-button" type="button" (click)="openEditShift(shift)" [attr.aria-label]="'Editar plantão em ' + shift.location">✎</button>
+                  <button class="delete-button" type="button" (click)="removeShift(shift.id)" [attr.aria-label]="'Excluir plantão em ' + shift.location">×</button>
+                </div>
               </article>
             }
           </div>
@@ -146,7 +153,7 @@
       <div class="modal-heading">
         <div>
           <p class="eyebrow">SUA AGENDA</p>
-          <h2 id="modal-title">Adicionar plantão</h2>
+          <h2 id="modal-title">{{ editingShiftId() ? 'Editar plantão' : 'Adicionar plantão' }}</h2>
         </div>
         <button class="icon-button close-button" type="button" aria-label="Fechar" (click)="closeNewShift()">×</button>
       </div>
@@ -178,8 +185,22 @@
             <option value="planned">Previsto</option>
             <option value="completed">Realizado (aguardando pagamento)</option>
             <option value="paid">Pago</option>
+            <option value="transferred">Repassado</option>
           </select>
         </label>
+        @if (newShift.status === 'transferred') {
+          <label class="form-field full-field">
+            <span>Repassado para</span>
+            <input
+              name="transferredTo"
+              [(ngModel)]="newShift.transferredTo"
+              required
+              maxlength="80"
+              placeholder="Nome do médico que assumiu"
+            />
+          </label>
+        }
+        @if (!editingShiftId()) {
         <label class="recurrence-toggle full-field">
           <input name="repeatWeekly" type="checkbox" [(ngModel)]="newShift.repeatWeekly" />
           <span>
@@ -200,9 +221,10 @@
             <small class="form-help">A data final pode ser igual à data do primeiro plantão.</small>
           </label>
         }
+        }
         <div class="modal-actions full-field">
           <button class="secondary-button" type="button" (click)="closeNewShift()">Cancelar</button>
-          <button class="primary-button" type="submit">Salvar plantão</button>
+          <button class="primary-button" type="submit">{{ editingShiftId() ? 'Salvar alterações' : 'Salvar plantão' }}</button>
         </div>
       </form>
     </section>

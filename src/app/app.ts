@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 import { Component } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 
-type ShiftStatus = 'planned' | 'completed' | 'paid';
+type ShiftStatus = 'planned' | 'completed' | 'paid' | 'transferred';
 
 interface Shift {
   id: string;
@@ -12,6 +12,7 @@ interface Shift {
   location: string;
   amount: number;
   status: ShiftStatus;
+  transferredTo: string;
 }
 
 interface ShiftDraft {
@@ -21,6 +22,7 @@ interface ShiftDraft {
   location: string;
   amount: number | null;
   status: ShiftStatus;
+  transferredTo: string;
   repeatWeekly: boolean;
   recurrenceEndDate: string;
 }
@@ -52,12 +54,14 @@ export class App {
   });
   protected readonly workedHours = computed(() => {
     const totalMinutes = this.monthlyShifts()
-      .filter((shift) => shift.status !== 'planned')
+      .filter((shift) => shift.status === 'completed' || shift.status === 'paid')
       .reduce((total, shift) => total + this.durationMinutes(shift), 0);
     return Math.round((totalMinutes / 60) * 10) / 10;
   });
   protected readonly expectedTotal = computed(() =>
-    this.monthlyShifts().reduce((total, shift) => total + shift.amount, 0),
+    this.monthlyShifts()
+      .filter((shift) => shift.status !== 'transferred')
+      .reduce((total, shift) => total + shift.amount, 0),
   );
   protected readonly toReceive = computed(() =>
     this.monthlyShifts()
@@ -70,6 +74,7 @@ export class App {
       .reduce((total, shift) => total + shift.amount, 0),
   );
   protected newShift: ShiftDraft = this.createDraft(this.formatDateInput(this.today));
+  protected readonly editingShiftId = signal<string | null>(null);
 
   protected sortedShifts(): Shift[] {
     return [...this.monthlyShifts()].sort((first, second) =>
@@ -94,11 +99,29 @@ export class App {
       ? this.formatDateInput(this.today)
       : `${this.monthKey(month)}-01`;
     this.newShift = this.createDraft(defaultDate);
+    this.editingShiftId.set(null);
+    this.isModalOpen.set(true);
+  }
+
+  protected openEditShift(shift: Shift): void {
+    this.newShift = {
+      date: shift.date,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      location: shift.location,
+      amount: shift.amount,
+      status: shift.status,
+      transferredTo: shift.transferredTo ?? '',
+      repeatWeekly: false,
+      recurrenceEndDate: '',
+    };
+    this.editingShiftId.set(shift.id);
     this.isModalOpen.set(true);
   }
 
   protected closeNewShift(): void {
     this.isModalOpen.set(false);
+    this.editingShiftId.set(null);
   }
 
   protected addShift(form: NgForm): void {
@@ -108,26 +131,47 @@ export class App {
       draft.amount === null ||
       draft.amount < 0 ||
       !draft.date ||
+      (draft.status === 'transferred' && !draft.transferredTo.trim()) ||
       (draft.repeatWeekly && (!draft.recurrenceEndDate || draft.recurrenceEndDate < draft.date))
     ) {
       return;
     }
 
-    const shifts = this.shiftDates(draft).map((date) => ({
-      id: globalThis.crypto.randomUUID(),
-      date,
-      startTime: draft.startTime,
-      endTime: draft.endTime,
-      location: draft.location,
-      amount: Number(draft.amount),
-      status: draft.status,
-    }));
-    const updatedShifts = [...this.shifts(), ...shifts];
+    const transferredTo = draft.status === 'transferred' ? draft.transferredTo.trim() : '';
+    const editId = this.editingShiftId();
+    const updatedShifts = editId
+      ? this.shifts().map((shift) =>
+          shift.id === editId
+            ? {
+                ...shift,
+                date: draft.date,
+                startTime: draft.startTime,
+                endTime: draft.endTime,
+                location: draft.location,
+                amount: Number(draft.amount),
+                status: draft.status,
+                transferredTo,
+              }
+            : shift,
+        )
+      : [
+          ...this.shifts(),
+          ...this.shiftDates(draft).map((date) => ({
+            id: globalThis.crypto.randomUUID(),
+            date,
+            startTime: draft.startTime,
+            endTime: draft.endTime,
+            location: draft.location,
+            amount: Number(draft.amount),
+            status: draft.status,
+            transferredTo,
+          })),
+        ];
     this.saveShifts(updatedShifts);
     this.shifts.set(updatedShifts);
     form.resetForm();
     this.newShift = this.createDraft(this.formatDateInput(this.today));
-    this.isModalOpen.set(false);
+    this.closeNewShift();
   }
 
   protected updateStatus(id: string, event: Event): void {
@@ -177,6 +221,7 @@ export class App {
       location: '',
       amount: null,
       status: 'planned',
+      transferredTo: '',
       repeatWeekly: false,
       recurrenceEndDate: '',
     };
@@ -232,6 +277,6 @@ export class App {
   }
 
   private isShiftStatus(value: string): value is ShiftStatus {
-    return value === 'planned' || value === 'completed' || value === 'paid';
+    return value === 'planned' || value === 'completed' || value === 'paid' || value === 'transferred';
   }
 }

@@ -93,4 +93,37 @@ describe('App', () => {
       '2026-12-22',
     ]);
   });
+
+  it('should edit a shift and store who received a transferred shift', async () => {
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-10`;
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: 'shift-to-edit',
+          date,
+          startTime: '07:00',
+          endTime: '19:00',
+          location: 'Hospital Central',
+          amount: 800,
+          status: 'planned',
+          transferredTo: '',
+        },
+      ]),
+    );
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.openEditShift(app.shifts()[0]);
+    app.newShift.status = 'transferred';
+    app.newShift.transferredTo = 'Dra. Ana';
+    app.addShift({ valid: true, resetForm: () => undefined } as any);
+
+    const savedShifts = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    expect(savedShifts).toHaveLength(1);
+    expect(savedShifts[0].status).toBe('transferred');
+    expect(savedShifts[0].transferredTo).toBe('Dra. Ana');
+  });
 });

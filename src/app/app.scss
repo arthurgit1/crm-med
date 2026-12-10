@@ -654,15 +654,44 @@ h1 {
   color: #378466;
 }
 
+.status-transferred {
+  background: #f0edfa;
+  color: #7563a7;
+}
+
+.transferred-note {
+  color: #7563a7 !important;
+  font-size: 9px;
+}
+
+.shift-actions {
+  display: flex;
+  gap: 3px;
+}
+
+.edit-button,
 .delete-button {
   width: 27px;
   height: 27px;
   border: 0;
   border-radius: 6px;
   background: transparent;
+  cursor: pointer;
+}
+
+.edit-button {
+  color: #6f9690;
+  font-size: 15px;
+}
+
+.edit-button:hover {
+  background: #edf7f4;
+  color: #277d70;
+}
+
+.delete-button {
   color: #a3adb1;
   font-size: 18px;
-  cursor: pointer;
 }
 
 .delete-button:hover {
@@ -988,7 +1017,7 @@ h1 {
     max-width: 155px;
   }
 
-  .delete-button {
+  .shift-actions {
     grid-column: 3;
     grid-row: 1;
   }
