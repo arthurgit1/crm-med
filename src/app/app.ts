@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 
 type ShiftStatus = 'planned' | 'completed' | 'paid' | 'transferred';
+type ShiftDuration = 6 | 12 | 24;
 
 interface Shift {
   id: string;
@@ -13,12 +14,14 @@ interface Shift {
   amount: number;
   status: ShiftStatus;
   transferredTo: string;
+  durationHours?: ShiftDuration;
 }
 
 interface ShiftDraft {
   date: string;
   startTime: string;
   endTime: string;
+  durationHours: ShiftDuration;
   location: string;
   amount: number | null;
   status: ShiftStatus;
@@ -108,6 +111,7 @@ export class App {
       date: shift.date,
       startTime: shift.startTime,
       endTime: shift.endTime,
+      durationHours: this.durationForShift(shift),
       location: shift.location,
       amount: shift.amount,
       status: shift.status,
@@ -124,6 +128,10 @@ export class App {
     this.editingShiftId.set(null);
   }
 
+  protected updateDraftEndTime(): void {
+    this.newShift.endTime = this.endTimeFor(this.newShift.startTime, this.newShift.durationHours);
+  }
+
   protected addShift(form: NgForm): void {
     const draft = this.newShift;
     if (
@@ -137,6 +145,10 @@ export class App {
       return;
     }
 
+    const durationHours = this.isShiftDuration(draft.durationHours)
+      ? draft.durationHours
+      : this.durationFromTimes(draft.startTime, draft.endTime);
+    const endTime = this.endTimeFor(draft.startTime, durationHours);
     const transferredTo = draft.status === 'transferred' ? draft.transferredTo.trim() : '';
     const editId = this.editingShiftId();
     const updatedShifts = editId
@@ -146,7 +158,8 @@ export class App {
                 ...shift,
                 date: draft.date,
                 startTime: draft.startTime,
-                endTime: draft.endTime,
+                endTime,
+                durationHours,
                 location: draft.location,
                 amount: Number(draft.amount),
                 status: draft.status,
@@ -160,7 +173,8 @@ export class App {
             id: globalThis.crypto.randomUUID(),
             date,
             startTime: draft.startTime,
-            endTime: draft.endTime,
+            endTime,
+            durationHours,
             location: draft.location,
             amount: Number(draft.amount),
             status: draft.status,
@@ -218,6 +232,7 @@ export class App {
       date,
       startTime: '07:00',
       endTime: '19:00',
+      durationHours: 12,
       location: '',
       amount: null,
       status: 'planned',
@@ -276,7 +291,36 @@ export class App {
     return duration;
   }
 
+  private durationForShift(shift: Shift): ShiftDuration {
+    if (this.isShiftDuration(shift.durationHours)) {
+      return shift.durationHours;
+    }
+    return this.durationFromTimes(shift.startTime, shift.endTime);
+  }
+
+  private durationFromTimes(startTime: string, endTime: string): ShiftDuration {
+    const [startHour, startMinute] = startTime.split(':').map(Number);
+    const [endHour, endMinute] = endTime.split(':').map(Number);
+    let minutes = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+    if (minutes <= 0) {
+      minutes += 24 * 60;
+    }
+    return minutes === 6 * 60 || minutes === 12 * 60 || minutes === 24 * 60
+      ? (minutes / 60) as ShiftDuration
+      : 12;
+  }
+
+  private endTimeFor(startTime: string, durationHours: ShiftDuration): string {
+    const [hour, minute] = startTime.split(':').map(Number);
+    const totalMinutes = (hour * 60 + minute + durationHours * 60) % (24 * 60);
+    return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+  }
+
   private isShiftStatus(value: string): value is ShiftStatus {
     return value === 'planned' || value === 'completed' || value === 'paid' || value === 'transferred';
+  }
+
+  private isShiftDuration(value: unknown): value is ShiftDuration {
+    return value === 6 || value === 12 || value === 24;
   }
 }

@@ -128,4 +128,19 @@ describe('App', () => {
     expect(savedShifts[0].status).toBe('transferred');
     expect(savedShifts[0].transferredTo).toBe('Dra. Ana');
   });
+
+  it('should calculate the end time from a 6, 12, or 24 hour duration', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+
+    app.newShift.startTime = '19:30';
+    app.newShift.durationHours = 6;
+    app.updateDraftEndTime();
+    expect(app.newShift.endTime).toBe('01:30');
+
+    app.newShift.durationHours = 24;
+    app.updateDraftEndTime();
+    expect(app.newShift.endTime).toBe('19:30');
+  });
 });
