@@ -1,0 +1,204 @@
+import { computed, signal } from '@angular/core';
+import { Component } from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
+
+type ShiftStatus = 'planned' | 'completed' | 'paid';
+
+interface Shift {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  amount: number;
+  status: ShiftStatus;
+}
+
+interface ShiftDraft {
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  amount: number | null;
+  status: ShiftStatus;
+}
+
+const STORAGE_KEY = 'escala-medica.shifts.v1';
+
+@Component({
+  imports: [FormsModule],
+  selector: 'app-root',
+  styleUrl: './app.scss',
+  templateUrl: './app.html',
+})
+export class App {
+  private readonly today = new Date();
+  protected readonly selectedMonth = signal(new Date(this.today.getFullYear(), this.today.getMonth(), 1));
+  protected readonly shifts = signal<Shift[]>(this.loadShifts());
+  protected readonly isModalOpen = signal(false);
+  protected readonly todayLabel = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(this.today);
+  protected readonly monthLabel = computed(() =>
+    new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(this.selectedMonth()),
+  );
+  protected readonly monthlyShifts = computed(() => {
+    const monthKey = this.monthKey(this.selectedMonth());
+    return this.shifts().filter((shift) => shift.date.startsWith(monthKey));
+  });
+  protected readonly workedHours = computed(() => {
+    const totalMinutes = this.monthlyShifts()
+      .filter((shift) => shift.status !== 'planned')
+      .reduce((total, shift) => total + this.durationMinutes(shift), 0);
+    return Math.round((totalMinutes / 60) * 10) / 10;
+  });
+  protected readonly expectedTotal = computed(() =>
+    this.monthlyShifts().reduce((total, shift) => total + shift.amount, 0),
+  );
+  protected readonly toReceive = computed(() =>
+    this.monthlyShifts()
+      .filter((shift) => shift.status === 'completed')
+      .reduce((total, shift) => total + shift.amount, 0),
+  );
+  protected readonly paidTotal = computed(() =>
+    this.monthlyShifts()
+      .filter((shift) => shift.status === 'paid')
+      .reduce((total, shift) => total + shift.amount, 0),
+  );
+  protected newShift: ShiftDraft = this.createDraft(this.formatDateInput(this.today));
+
+  protected sortedShifts(): Shift[] {
+    return [...this.monthlyShifts()].sort((first, second) =>
+      `${first.date}T${first.startTime}`.localeCompare(`${second.date}T${second.startTime}`),
+    );
+  }
+
+  protected changeMonth(offset: number): void {
+    const current = this.selectedMonth();
+    this.selectedMonth.set(new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  }
+
+  protected goToCurrentMonth(): void {
+    this.selectedMonth.set(new Date(this.today.getFullYear(), this.today.getMonth(), 1));
+  }
+
+  protected openNewShift(): void {
+    const month = this.selectedMonth();
+    const isCurrentMonth =
+      month.getFullYear() === this.today.getFullYear() && month.getMonth() === this.today.getMonth();
+    const defaultDate = isCurrentMonth
+      ? this.formatDateInput(this.today)
+      : `${this.monthKey(month)}-01`;
+    this.newShift = this.createDraft(defaultDate);
+    this.isModalOpen.set(true);
+  }
+
+  protected closeNewShift(): void {
+    this.isModalOpen.set(false);
+  }
+
+  protected addShift(form: NgForm): void {
+    const draft = this.newShift;
+    if (!form.valid || draft.amount === null || draft.amount < 0 || !draft.date) {
+      return;
+    }
+
+    const shift: Shift = {
+      ...draft,
+      id: globalThis.crypto.randomUUID(),
+      amount: Number(draft.amount),
+    };
+    const updatedShifts = [...this.shifts(), shift];
+    this.saveShifts(updatedShifts);
+    this.shifts.set(updatedShifts);
+    form.resetForm();
+    this.newShift = this.createDraft(this.formatDateInput(this.today));
+    this.isModalOpen.set(false);
+  }
+
+  protected updateStatus(id: string, event: Event): void {
+    const status = (event.target as HTMLSelectElement).value;
+    if (!this.isShiftStatus(status)) {
+      return;
+    }
+    const updatedShifts = this.shifts().map((shift) =>
+      shift.id === id ? { ...shift, status } : shift,
+    );
+    this.saveShifts(updatedShifts);
+    this.shifts.set(updatedShifts);
+  }
+
+  protected removeShift(id: string): void {
+    const updatedShifts = this.shifts().filter((shift) => shift.id !== id);
+    this.saveShifts(updatedShifts);
+    this.shifts.set(updatedShifts);
+  }
+
+  protected formatCurrency(amount: number): string {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amount);
+  }
+
+  protected formatHours(shift: Shift): string {
+    const minutes = this.durationMinutes(shift);
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+    return remainingMinutes === 0 ? `${hours}h` : `${hours}h${String(remainingMinutes).padStart(2, '0')}`;
+  }
+
+  protected dayOfMonth(date: string): string {
+    return date.slice(8, 10);
+  }
+
+  protected weekdayShort(date: string): string {
+    return new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
+      .format(new Date(`${date}T12:00:00`))
+      .replace('.', '');
+  }
+
+  private createDraft(date: string): ShiftDraft {
+    return {
+      date,
+      startTime: '07:00',
+      endTime: '19:00',
+      location: '',
+      amount: null,
+      status: 'planned',
+    };
+  }
+
+  private loadShifts(): Shift[] {
+    const storedShifts = localStorage.getItem(STORAGE_KEY);
+    return storedShifts ? (JSON.parse(storedShifts) as Shift[]) : [];
+  }
+
+  private saveShifts(shifts: Shift[]): void {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(shifts));
+  }
+
+  private monthKey(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  private formatDateInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private durationMinutes(shift: Shift): number {
+    const [startHour, startMinute] = shift.startTime.split(':').map(Number);
+    const [endHour, endMinute] = shift.endTime.split(':').map(Number);
+    let duration = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+    if (duration <= 0) {
+      duration += 24 * 60;
+    }
+    return duration;
+  }
+
+  private isShiftStatus(value: string): value is ShiftStatus {
+    return value === 'planned' || value === 'completed' || value === 'paid';
+  }
+}
