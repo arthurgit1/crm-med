@@ -18,6 +18,8 @@ describe('App', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Nenhum plantão neste mês');
     expect(fixture.nativeElement.textContent).toContain('Previsão do mês');
+    expect(fixture.nativeElement.querySelector('.nav-link[href="#meus-plantoes"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#meus-plantoes')).not.toBeNull();
   });
 
   it('should total expected, received, pending, and overnight hours for the month', async () => {
